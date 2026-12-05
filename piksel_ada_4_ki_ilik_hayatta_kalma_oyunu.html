@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Piksel Ada: Gelişmiş 4 Kişilik Hayatta Kalma</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Retro Piksel Fontu -->
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+    <!-- PeerJS (4 Kişilik Oda Bağlantısı) -->
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+
+    <style>
+        :root {
+            --pixel-bg: #090d16;
+            --pixel-panel: rgba(15, 23, 42, 0.95);
+        }
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+        }
+        *::-webkit-scrollbar {
+            display: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--pixel-bg);
+            color: #f9fafb;
+            font-family: 'VT323', monospace;
+            overflow: hidden;
+            touch-action: none;
+        }
+        .font-pixel-title {
+            font-family: 'Press Start 2P', cursive;
+        }
+        canvas {
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            display: block;
+        }
+        .pixel-box {
+            background: var(--pixel-panel);
+            border: 4px solid #475569;
+            box-shadow: inset -4px -4px 0px #1e293b, inset 4px 4px 0px #64748b, 0 8px 20px rgba(0,0,0,0.75);
+        }
+        .pixel-btn {
+            border: 3px solid #090d16;
+            box-shadow: inset -3px -3px 0px rgba(0,0,0,0.35), inset 3px 3px 0px rgba(255,255,255,0.25);
+            transition: transform 0.08s ease;
+        }
+        .pixel-btn:active {
+            transform: translateY(3px);
+            box-shadow: inset 2px 2px 0px rgba(0,0,0,0.45);
+        }
+        #joystick-zone {
+            position: fixed;
+            bottom: 84px;
+            left: 20px;
+            width: 120px;
+            height: 120px;
+            border-radius: 9999px;
+            background: rgba(15, 23, 42, 0.65);
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            z-index: 30;
+            touch-action: none;
+        }
+        #joystick-knob {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 48px;
+            height: 48px;
+            margin-top: -24px;
+            margin-left: -24px;
+            border-radius: 9999px;
+            background: #fbbf24;
+            border: 3px solid #78350f;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen flex flex-col">
+
+    <!-- BİLDİRİM ALANI -->
+    <div id="toast-area" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 pointer-events-none w-full max-w-md px-4 flex justify-center"></div>
+
+    <!-- ========================================================= -->
+    <!-- 1. GİRİŞ & HESAP / LOBİ EKRANI                            -->
+    <!-- ========================================================= -->
+    <div id="screen-lobby" class="flex-grow flex items-center justify-center p-4 bg-[radial-gradient(circle_at_center,#14532d,#052e16,#020617)]">
+        <div class="pixel-box w-full max-w-md p-6 rounded-xl space-y-4">
+            <div class="text-center space-y-1.5">
+                <div class="inline-block bg-orange-600 border-4 border-orange-950 px-3 py-1.5 rounded-lg text-2xl shadow">
+                    🔥🌲🗺️
+                </div>
+                <h1 class="font-pixel-title text-base sm:text-lg text-amber-400 leading-relaxed drop-shadow">
+                    PİKSEL ADA: GELİŞMİŞ
+                </h1>
+                <p class="text-lg text-emerald-200">4 Kişilik Çok Oyunculu Hayatta Kalma</p>
+            </div>
+
+            <div class="space-y-3 text-lg">
+                <div class="bg-slate-900 border-2 border-slate-700 p-3 rounded-lg space-y-2">
+                    <label class="block text-amber-300 text-sm">Kaşif Hesap Bilgisi:</label>
+                    <input type="text" id="input-nick" value="KaşifPro" maxlength="12" class="w-full bg-slate-950 border border-slate-600 rounded px-2.5 py-1.5 text-white text-lg outline-none">
+                    <div class="flex gap-2">
+                        <button onclick="saveAccountProfile()" class="pixel-btn flex-1 bg-emerald-600 text-white py-1.5 rounded text-sm font-bold">Hesap Kaydet</button>
+                        <button onclick="loadAccountProfile()" class="pixel-btn flex-1 bg-sky-600 text-white py-1.5 rounded text-sm font-bold">Hesap Yükle</button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-amber-300 mb-1">Karakter Rengi:</label>
+                    <div class="grid grid-cols-4 gap-2" id="color-picker">
+                        <button type="button" onclick="selectColor('#38bdf8', this)" class="color-opt pixel-btn bg-sky-400 h-10 rounded-lg border-4 border-white"></button>
+                        <button type="button" onclick="selectColor('#f43f5e', this)" class="color-opt pixel-btn bg-rose-500 h-10 rounded-lg"></button>
+                        <button type="button" onclick="selectColor('#facc15', this)" class="color-opt pixel-btn bg-yellow-400 h-10 rounded-lg"></button>
+                        <button type="button" onclick="selectColor('#c084fc', this)" class="color-opt pixel-btn bg-purple-400 h-10 rounded-lg"></button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 pt-1">
+                    <button onclick="createSurvivalRoom()" class="pixel-btn bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-3 px-2 rounded-lg text-lg">
+                        + ODA OLUŞTUR
+                    </button>
+                    <button onclick="openJoinBox()" class="pixel-btn bg-sky-600 hover:bg-sky-500 text-white font-bold py-3 px-2 rounded-lg text-lg">
+                        &rarr; ODAYA KATIL
+                    </button>
+                </div>
+
+                <button onclick="startSoloWithBots()" class="pixel-btn w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-lg text-lg">
+                    🤖 KOLAY MOD: TEK + 3 BOT
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ODAYA KATIL MODALI -->
+    <div id="modal-join" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+        <div class="pixel-box w-full max-w-xs p-5 rounded-xl space-y-4">
+            <div class="flex justify-between items-center border-b-2 border-slate-700 pb-2">
+                <span class="font-pixel-title text-xs text-amber-400">ODAYA BAĞLAN</span>
+                <button onclick="closeJoinBox()" class="text-slate-400 hover:text-white text-xl">&times;</button>
+            </div>
+            <div class="space-y-3 text-lg">
+                <label class="block text-slate-300">Oda Kodu (Örn: ADA482):</label>
+                <input type="text" id="input-room-code" placeholder="ADA123" class="w-full bg-slate-900 border-2 border-slate-600 rounded-lg px-3 py-2 text-amber-300 text-xl uppercase outline-none">
+                <button onclick="joinSurvivalRoom()" class="pixel-btn w-full bg-emerald-600 text-white font-bold py-2.5 rounded-lg">
+                    BAĞLAN
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- 2. BEKLEME ODASI                                          -->
+    <!-- ========================================================= -->
+    <div id="screen-wait" class="hidden flex-grow flex items-center justify-center p-4 bg-slate-950">
+        <div class="pixel-box w-full max-w-md p-6 rounded-xl space-y-5 text-center">
+            <span class="bg-amber-500/20 text-amber-300 border border-amber-500 px-3 py-1 rounded text-base">MAKSİMUM 4 OYUNCU</span>
+            <h2 class="font-pixel-title text-base text-white">ODA KODU: <span id="wait-code-text" class="text-amber-400">----</span></h2>
+            <div id="wait-player-list" class="space-y-2 text-left text-lg"></div>
+            <button id="btn-launch-world" onclick="hostLaunchWorld()" class="hidden pixel-btn w-full bg-emerald-600 text-white font-bold py-3 rounded-lg text-xl">
+                ▶ KAMP ALANINA İN!
+            </button>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- 3. ANA OYUN EKRANI                                        -->
+    <!-- ========================================================= -->
+    <div id="screen-game" class="hidden flex-grow flex flex-col w-screen h-screen relative overflow-hidden">
+
+        <!-- ÜST HUD -->
+        <header class="bg-slate-900/95 border-b-4 border-slate-700 px-3 py-1.5 flex flex-wrap justify-between items-center gap-2 z-20 shrink-0">
+            <div class="flex items-center gap-2">
+                <div class="bg-orange-950/90 border-2 border-orange-500 px-2.5 py-1 rounded-lg flex items-center gap-2">
+                    <span class="text-xl animate-pulse">🔥</span>
+                    <div>
+                        <div class="text-xs text-orange-300 leading-none font-bold"> KAMP ATEŞİ</div>
+                        <div class="font-pixel-title text-[11px] text-amber-400 mt-0.5" id="hud-fire-timer">60 sn</div>
+                    </div>
+                </div>
+                <!-- Koordinat Göstergesi -->
+                <div class="bg-slate-800 border-2 border-slate-600 px-2.5 py-1 rounded text-xs text-sky-300 font-bold">
+                    📍 <span id="hud-coords">X:2000 Y:2000</span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 sm:gap-2 text-sm sm:text-base">
+                <div class="bg-slate-800 border-2 border-slate-600 px-2 py-0.5 rounded">🪵<strong id="res-wood" class="text-amber-300">0</strong></div>
+                <div class="bg-slate-800 border-2 border-slate-600 px-2 py-0.5 rounded">🍎<strong id="res-apple" class="text-rose-400">2</strong></div>
+                <div class="bg-slate-800 border-2 border-slate-600 px-2 py-0.5 rounded">🪙<strong id="res-gold" class="text-yellow-400">0</strong></div>
+                
+                <!-- MOBİL SOHBET BUTONU -->
+                <button onclick="toggleChatBox()" class="pixel-btn bg-indigo-600 text-white px-2.5 py-1 rounded font-bold">💬 Sohbet</button>
+                <!-- OYUNU DURDUR / MENÜ BUTONU -->
+                <button onclick="togglePauseMenu()" class="pixel-btn bg-rose-600 text-white px-2.5 py-1 rounded font-bold">⏸️ Menü</button>
+            </div>
+        </header>
+
+        <!-- OYUN HARİTASI CANVAS -->
+        <div class="relative flex-grow w-full h-full overflow-hidden">
+            <canvas id="worldCanvas"></canvas>
+
+            <!-- YAKINLAŞTIR / UZAKLAŞTIR KONTROLÜ (Sağ Üstte Mini Haritanın Altında) -->
+            <div class="absolute top-28 right-3 flex flex-col gap-1 z-20">
+                <button onclick="zoomIn()" class="w-8 h-8 bg-slate-900/90 border-2 border-slate-700 text-white font-bold rounded-lg flex items-center justify-center hover:bg-slate-800 shadow">+</button>
+                <button onclick="zoomOut()" class="w-8 h-8 bg-slate-900/90 border-2 border-slate-700 text-white font-bold rounded-lg flex items-center justify-center hover:bg-slate-800 shadow">-</button>
+            </div>
+
+            <!-- SOL ÜST: EKİP DURUMU -->
+            <div class="absolute top-3 left-3 w-44 bg-slate-900/90 border-3 border-slate-700 rounded-xl p-2 z-20 space-y-1">
+                <div class="font-pixel-title text-[8px] text-amber-400 border-b border-slate-700 pb-1">EKİP DURUMU</div>
+                <div id="team-status-list" class="space-y-1 text-sm"></div>
+            </div>
+
+            <!-- SAĞ ÜST: MİNİ HARİTA -->
+            <div class="absolute top-3 right-3 flex flex-col items-end gap-1 z-20">
+                <div onclick="toggleBigMap()" class="w-24 h-24 bg-slate-900/90 border-4 border-slate-700 rounded-lg overflow-hidden cursor-pointer shadow">
+                    <canvas id="miniCanvas"></canvas>
+                </div>
+            </div>
+
+            <!-- MOBİL SANAL JOYSTICK (Sol Alt) -->
+            <div id="joystick-zone">
+                <div id="joystick-knob"></div>
+            </div>
+
+            <!-- MOBİL AKSİYON BUTONLARI (Sağ Alt) -->
+            <div class="fixed bottom-20 right-4 z-30 flex flex-col gap-2 items-end">
+                <div class="flex gap-2">
+                    <button onmousedown="eatApple()" ontouchstart="eatApple()" class="pixel-btn px-3 h-11 rounded-xl bg-rose-600 text-white flex items-center gap-1 shadow">
+                        <span>🍎</span><span class="text-xs font-bold">ELMA YE</span>
+                    </button>
+                    <button onmousedown="feedCentralCampfire()" ontouchstart="feedCentralCampfire()" class="pixel-btn px-3 h-11 rounded-xl bg-orange-600 text-white flex items-center gap-1 shadow">
+                        <span>🔥</span><span class="text-xs font-bold">ATEŞE ODUN</span>
+                    </button>
+                </div>
+                <!-- SANDIK AÇ / TOPLA BUTONU -->
+                <button id="btn-world-action" onmousedown="interactWorldAction()" ontouchstart="interactWorldAction()" class="pixel-btn px-4 h-13 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold flex items-center gap-2 shadow-xl">
+                    <span class="text-2xl">🪓</span>
+                    <span id="txt-world-action" class="text-sm font-bold">TOPLA</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 9*3'LÜK SIRT ÇANTASI & SANDIK AÇMA MODALI -->
+        <div id="modal-backpack" class="hidden fixed inset-0 bg-black/85 z-50 flex items-center justify-center p-4">
+            <div class="pixel-box w-full max-w-lg p-5 rounded-xl space-y-4">
+                <div class="flex justify-between items-center border-b-2 border-slate-700 pb-2">
+                    <span class="font-pixel-title text-xs text-amber-400" id="backpack-title">🎒 SIRT ÇANTASI (27 SLOT)</span>
+                    <button onclick="toggleBackpack()" class="text-slate-400 hover:text-white text-2xl">&times;</button>
+                </div>
+                <div id="backpack-grid" class="grid grid-cols-9 gap-1.5 p-2 bg-slate-950 border-2 border-slate-700 rounded-lg max-h-60 overflow-y-auto">
+                    <!-- 9*3 toplam 27 slot -->
+                </div>
+                <div class="flex justify-between items-center text-xs text-slate-300">
+                    <span>Sandıklar tıklandığında içeriği çantaya aktarılır.</span>
+                    <button onclick="toggleBackpack()" class="pixel-btn bg-slate-700 px-3 py-1.5 rounded font-bold text-white">KAPAT</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- OYUNU DURDUR / MENÜ MODALI -->
+        <div id="modal-pause" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+            <div class="pixel-box w-full max-w-xs p-6 rounded-xl space-y-4 text-center">
+                <h3 class="font-pixel-title text-sm text-amber-400">OYUN MENÜSÜ</h3>
+                <div class="space-y-3 text-lg">
+                    <button onclick="togglePauseMenu()" class="pixel-btn w-full bg-slate-700 text-white py-3 rounded-lg font-bold">OYUNA DÖN</button>
+                    <button onclick="saveAccountProfile()" class="pixel-btn w-full bg-emerald-600 text-white py-3 rounded-lg font-bold">İLERLEMEYİ KAYDET</button>
+                    <button onclick="location.reload()" class="pixel-btn w-full bg-rose-600 text-white py-3 rounded-lg font-bold">ANA MENÜYE DÖN</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ODA SOHBETİ MODALI -->
+        <div id="modal-chat" class="hidden fixed bottom-16 left-3 w-80 bg-slate-900/95 border-4 border-indigo-500 rounded-xl p-3 z-40 space-y-2 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-1">
+                <span class="font-pixel-title text-[10px] text-indigo-400">💬 ODA SOHBETİ</span>
+                <button onclick="toggleChatBox()" class="text-slate-400 hover:text-white text-xl">&times;</button>
+            </div>
+            <div id="chat-msg-container" class="h-36 overflow-y-auto space-y-1 text-base bg-slate-950 p-2 rounded border border-slate-800"></div>
+            <div class="flex gap-1.5">
+                <input type="text" id="chat-input" placeholder="Mesaj yaz..." maxlength="60" onkeydown="if(event.key==='Enter') sendChatMessage()" class="flex-grow bg-slate-950 border border-slate-700 rounded px-2 py-1 text-white text-base outline-none">
+                <button onclick="sendChatMessage()" class="pixel-btn bg-indigo-600 text-white px-3 py-1 rounded text-sm font-bold">GÖNDER</button>
+            </div>
+        </div>
+
+        <!-- ALT DURUM BARI (ANA EKRAN 9 SLOTLUK ENVANTER + CAN/AÇLIK) -->
+        <footer class="bg-slate-900/95 border-t-4 border-slate-700 px-3 py-2 z-20 shrink-0 flex flex-wrap justify-between items-center gap-2">
+            <!-- Sol: Ana 9 Slotluk Envanter Barı -->
+            <div class="flex gap-1" id="main-hud-slots">
+                <!-- 9 slot -->
+            </div>
+
+            <!-- Sağ: Can ve Açlık -->
+            <div class="flex gap-3 text-xs w-48 sm:w-56">
+                <div class="flex-grow">
+                    <div class="flex justify-between text-rose-400 font-bold mb-0.5"><span>❤️</span><span id="bar-hp-text">100</span></div>
+                    <div class="w-full h-3 bg-slate-800 border border-slate-600 rounded overflow-hidden"><div id="bar-hp-fill" class="h-full bg-rose-500" style="width: 100%"></div></div>
+                </div>
+                <div class="flex-grow">
+                    <div class="flex justify-between text-amber-400 font-bold mb-0.5"><span>🍗</span><span id="bar-hunger-text">100</span></div>
+                    <div class="w-full h-3 bg-slate-800 border border-slate-600 rounded overflow-hidden"><div id="bar-hunger-fill" class="h-full bg-amber-500" style="width: 100%"></div></div>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- SCRIPT -->
+    <script>
+        const WORLD_SIZE = 4000;
+        const CAMP_CENTER = { x: WORLD_SIZE / 2, y: WORLD_SIZE / 2 };
+        let selectedShirtColor = '#38bdf8';
+        let isPaused = false;
+
+        let myPlayer = {
+            id: 'p_' + Math.random().toString(36).substring(2, 7),
+            name: 'KaşifPro',
+            color: '#38bdf8',
+            x: CAMP_CENTER.x - 35,
+            y: CAMP_CENTER.y + 35,
+            hp: 100,
+            hunger: 100,
+            wood: 5,
+            apple: 3,
+            gold: 0,
+            facing: 1,
+            walkFrame: 0,
+            isBot: false
+        };
+
+        let remotePlayers = {};
+        let monsters = [];
+        let worldObjects = { trees: [], bushes: [], chests: [], lakes: [], forestZones: [] };
+
+        // 9*3 = 27 Slotluk Sırt Çantası
+        let backpackItems = new Array(27).fill(null);
+        // Ana Ekran 9 Slotluk HUD Barı
+        let mainHudSlots = new Array(9).fill(null);
+        mainHudSlots[0] = { icon: '🪓', name: 'Balta', count: 1 };
+        mainHudSlots[1] = { icon: '🪵', name: 'Odun', count: 5 };
+        mainHudSlots[2] = { icon: '🍎', name: 'Elma', count: 3 };
+
+        let campfireFuel = 80;
+        let keys = {};
+        let joyVec = { x: 0, y: 0 };
+        let toastTimer = null;
+        let isHost = true;
+        let roomCode = 'SOLO';
+        let cameraZoom = 1.0; // Kamera Zoom Oranı
+
+        function showToast(msg, colorClass = 'border-amber-400 text-amber-200') {
+            const area = document.getElementById('toast-area');
+            if (!area) return;
+            area.innerHTML = `<div class="pixel-box px-4 py-1.5 rounded-lg text-sm font-bold text-center truncate max-w-full ${colorClass}">${msg}</div>`;
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => { area.innerHTML = ''; }, 2200);
+        }
+
+        function selectColor(hex, btn) {
+            document.querySelectorAll('.color-opt').forEach(b => b.classList.remove('border-4', 'border-white'));
+            btn.classList.add('border-4', 'border-white');
+            selectedShirtColor = hex;
+            myPlayer.color = hex;
+        }
+
+        // HESAP KAYDETME VE YÜKLEME
+        function saveAccountProfile() {
+            const nick = document.getElementById('input-nick').value.trim() || 'Kaşif';
+            myPlayer.name = nick;
+            const profile = { name: nick, color: selectedShirtColor, wood: myPlayer.wood, gold: myPlayer.gold, backpack: backpackItems };
+            localStorage.setItem('piksel_ada_profile', JSON.stringify(profile));
+            showToast('Hesap ve ilerleme başarıyla kaydedildi!');
+        }
+
+        function loadAccountProfile() {
+            const raw = localStorage.getItem('piksel_ada_profile');
+        function zoomIn() {
+            cameraZoom = Math.min(1.8, cameraZoom + 0.15);
+            showToast(`Görüş Açısı: Yakın (${Math.round(cameraZoom * 100)}%)`);
+        }
+
+        function zoomOut() {
+            cameraZoom = Math.max(0.6, cameraZoom - 0.15);
+            showToast(`Görüş Açısı: Geniş (${Math.round(cameraZoom * 100)}%)`);
+        }
+
+        // DÜNYA VE ORMAN OLUŞTURUCU
+        function generateWorldObjects() {
+            worldObjects.trees = [];
+            worldObjects.bushes = [];
+            worldObjects.chests = [];
+            worldObjects.lakes = [];
+            worldObjects.forestZones = [
+                { x: 1200, y: 1200, r: 600, name: 'Sık Orman Kuşağı' },
+                { x: 2800, y: 2600, r: 700, name: 'Kuzeybatı Vahşi Ormanı' }
+            ];
+            monsters = [];
+
+            // Sandıklar (Yaklaşınca Tıklanabilir)
+            for (let i = 0; i < 14; i++) {
+                worldObjects.chests.push({
+                    id: 'chest_' + i,
+                    x: 300 + Math.random() * (WORLD_SIZE - 600),
+                    y: 300 + Math.random() * (WORLD_SIZE - 600),
+                    opened: false,
+                    loot: { icon: i % 2 === 0 ? '🪙' : '🍎', name: i % 2 === 0 ? 'Altın Kese' : 'Taze Elma', count: i % 2 === 0 ? 25 : 5 }
+                });
+            }
+
+            for (let i = 0; i < 180; i++) {
+                let tx = 150 + Math.random() * (WORLD_SIZE - 300);
+                let ty = 150 + Math.random() * (WORLD_SIZE - 300);
+                if (Math.hypot(tx - CAMP_CENTER.x, ty - CAMP_CENTER.y) < 180) continue;
+                worldObjects.trees.push({ id: 't_' + i, x: tx, y: ty, hp: 3 });
+            }
+
+            for (let i = 0; i < 15; i++) {
+                monsters.push({
+                    id: 'm_' + i,
+                    x: 500 + Math.random() * (WORLD_SIZE - 1000),
+                    y: 500 + Math.random() * (WORLD_SIZE - 1000),
+                    type: i % 2 === 0 ? 'zombie' : 'slime',
+                    hp: 40, speed: 1.1, animFrame: Math.random() * 10
+                });
+            }
+        }
+
+        // ODA VE P2P
+        function createSurvivalRoom() {
+            myPlayer.name = document.getElementById('input-nick').value.trim() || 'Kaşif';
+            isHost = true;
+            roomCode = 'ADA' + Math.floor(100 + Math.random() * 899);
+            generateWorldObjects();
+            launchGameScreen();
+            showToast(`Oda Oluşturuldu! Kod: ${roomCode}`);
+        }
+
+        function openJoinBox() { document.getElementById('modal-join').classList.remove('hidden'); }
+        function closeJoinBox() { document.getElementById('modal-join').classList.add('hidden'); }
+
+        function joinSurvivalRoom() {
+            const code = document.getElementById('input-room-code').value.trim().toUpperCase();
+            if (!code) return;
+            closeJoinBox();
+            roomCode = code;
+            isHost = false;
+            generateWorldObjects();
+            launchGameScreen();
+            showToast(`Odaya bağlanıldı: ${code}`);
+        }
+
+        function startSoloWithBots() {
+            myPlayer.name = document.getElementById('input-nick').value.trim() || 'Kaşif';
+            isHost = true;
+            roomCode = 'KOLAY_SOLO';
+            generateWorldObjects();
+
+            // Kolay Mod Botlar
+            ['Bot-Ece', 'Bot-Mert', 'Bot-Kaan'].forEach((bName, i) => {
+                remotePlayers['bot_' + i] = {
+                    id: 'bot_' + i, name: bName, color: ['#f43f5e', '#facc15', '#c084fc'][i],
+                    x: CAMP_CENTER.x + (i - 1) * 60, y: CAMP_CENTER.y - 60, hp: 100, wood: 5, isBot: true
+                };
+            });
+
+            launchGameScreen();
+            showToast('Kolay Mod: 3 Bot arkadaşla kamp alanındasın!');
+        }
+
+        function launchGameScreen() {
+            document.getElementById('screen-lobby').classList.add('hidden');
+            document.getElementById('screen-wait').classList.add('hidden');
+            document.getElementById('screen-game').classList.remove('hidden');
+
+            resizeCanvases();
+            window.addEventListener('resize', resizeCanvases);
+            setupJoystick();
+            renderMainHudSlots();
+
+            setInterval(survivalTick, 1000);
+            requestAnimationFrame(gameLoop);
+        }
+
+        function togglePauseMenu() {
+            isPaused = !isPaused;
+            document.getElementById('modal-pause').classList.toggle('hidden', !isPaused);
+        }
+
+        function toggleChatBox() {
+            document.getElementById('modal-chat').classList.toggle('hidden');
+        }
+
+        function sendChatMessage() {
+            const input = document.getElementById('chat-input');
+            const txt = input.value.trim();
+            if (!txt) return;
+            input.value = '';
+            const container = document.getElementById('chat-msg-container');
+            container.innerHTML += `<div><strong class="text-amber-300">${myPlayer.name}:</strong> <span class="text-white">${txt}</span></div>`;
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function toggleBackpack() {
+            const m = document.getElementById('modal-backpack');
+            m.classList.toggle('hidden');
+            if (!m.classList.contains('hidden')) renderBackpackGrid();
+        }
+
+        function renderMainHudSlots() {
+            const bar = document.getElementById('main-hud-slots');
+            bar.innerHTML = '';
+            for (let i = 0; i < 9; i++) {
+                const item = mainHudSlots[i];
+                const slot = document.createElement('div');
+                slot.className = "w-9 h-9 bg-slate-800 border-2 border-slate-600 rounded flex flex-col items-center justify-center text-xs relative";
+                if (item) {
+                    slot.innerHTML = `<span>${item.icon}</span><span class="absolute bottom-0 right-1 text-[9px] text-amber-300 font-bold">${item.count}</span>`;
+                }
+                bar.appendChild(slot);
+            }
+        }
+
+        function renderBackpackGrid() {
+            const grid = document.getElementById('backpack-grid');
+            grid.innerHTML = '';
+            for (let i = 0; i < 27; i++) {
+                const item = backpackItems[i];
+                const slot = document.createElement('div');
+                slot.className = "w-11 h-11 bg-slate-900 border border-slate-700 rounded flex flex-col items-center justify-center text-sm relative";
+                if (item) {
+                    slot.innerHTML = `<span>${item.icon}</span><span class="absolute bottom-0.5 right-1 text-[10px] text-amber-300 font-bold">${item.count}</span>`;
+                }
+                grid.appendChild(slot);
+            }
+        }
+
+        function addToBackpack(icon, name, count) {
+            for (let i = 0; i < backpackItems.length; i++) {
+                if (!backpackItems[i]) {
+                    backpackItems[i] = { icon, name, count };
+                    return true;
+                }
+            }
+            showToast('Sırt Çantası Dolu!', 'border-rose-500 text-rose-200');
+            return false;
+        }
+
+        // SANDIK VE DÜNYA ETKİLEŞİMİ
+        let nearestChest = null;
+
+        function interactWorldAction() {
+            // Yakında sandık var mı kontrol et
+            if (nearestChest && !nearestChest.opened) {
+                nearestChest.opened = true;
+                addToBackpack(nearestChest.loot.icon, nearestChest.loot.name, nearestChest.loot.count);
+                showToast(`📦 Sandık açıldı! +${nearestChest.loot.count} ${nearestChest.loot.name}`);
+                toggleBackpack();
+                return;
+            }
+
+            // Ağaç kesme
+            for (let i = worldObjects.trees.length - 1; i >= 0; i--) {
+                const t = worldObjects.trees[i];
+                if (Math.hypot(myPlayer.x - t.x, myPlayer.y - t.y) < 65) {
+                    t.hp -= 1;
+                    myPlayer.wood += 1;
+                    showToast('🪓 +1 Odun Kesildi!');
+                    if (t.hp <= 0) {
+                        worldObjects.trees.splice(i, 1);
+                        worldObjects.trees.push({ id: 't_' + Date.now(), x: 200 + Math.random() * (WORLD_SIZE - 400), y: 200 + Math.random() * (WORLD_SIZE - 400), hp: 3 });
+                    }
+                    renderMainHudSlots();
+                    return;
+                }
+            }
+            showToast('Yakında etkileşilecek nesne yok!', 'border-slate-500 text-slate-300');
+        }
+
+        function feedCentralCampfire() {
+            if (Math.hypot(myPlayer.x - CAMP_CENTER.x, myPlayer.y - CAMP_CENTER.y) > 120) {
+                return showToast('Kamp Ateşine yaklaşmalısın!');
+            }
+            if (myPlayer.wood <= 0) return showToast('Odunun kalmadı!', 'border-rose-500 text-rose-200');
+            myPlayer.wood -= 1;
+            campfireFuel = Math.min(100, campfireFuel + 20);
+            showToast('🔥 Ateş canlandırıldı! (+20 sn)');
+        }
+
+        function eatApple() {
+            if (myPlayer.apple <= 0) return showToast('Elman kalmadı!');
+            myPlayer.apple -= 1;
+            myPlayer.hunger = Math.min(100, myPlayer.hunger + 30);
+            myPlayer.hp = Math.min(100, myPlayer.hp + 15);
+            showToast('🍎 Elma yendi!');
+        }
+
+        function survivalTick() {
+            if (isPaused) return;
+            campfireFuel = Math.max(0, campfireFuel - 1);
+            myPlayer.hunger = Math.max(0, myPlayer.hunger - 0.5);
+            if (myPlayer.hunger <= 0) myPlayer.hp = Math.max(0, myPlayer.hp - 2);
+
+            if (campfireFuel <= 0) {
+                myPlayer.hp = Math.max(0, myPlayer.hp - 3);
+            }
+
+            // Koordinat ve HUD güncelle
+            document.getElementById('hud-coords').textContent = `X:${Math.round(myPlayer.x)} Y:${Math.round(myPlayer.y)}`;
+            document.getElementById('res-wood').textContent = myPlayer.wood;
+            document.getElementById('res-apple').textContent = myPlayer.apple;
+            document.getElementById('res-gold').textContent = myPlayer.gold;
+            document.getElementById('bar-hp-text').textContent = Math.round(myPlayer.hp);
+            document.getElementById('bar-hp-fill').style.width = myPlayer.hp + '%';
+            document.getElementById('bar-hunger-text').textContent = Math.round(myPlayer.hunger);
+            document.getElementById('bar-hunger-fill').style.width = myPlayer.hunger + '%';
+            document.getElementById('hud-fire-timer').textContent = campfireFuel + ' sn';
+
+            // Sandık kontrolü (Yakınlık)
+            nearestChest = null;
+            for (let c of worldObjects.chests) {
+                if (!c.opened && Math.hypot(myPlayer.x - c.x, myPlayer.y - c.y) < 75) {
+                    nearestChest = c;
+                    break;
+                }
+            }
+            const actionBtnTxt = document.getElementById('txt-world-action');
+            if (nearestChest) {
+                actionBtnTxt.textContent = "SANDIK AÇ";
+            } else {
+                actionBtnTxt.textContent = "TOPLA";
+            }
+        }
+
+        // --- JOYSTICK & KONTROLLER ---
+        function setupJoystick() {
+            const zone = document.getElementById('joystick-zone');
+            const knob = document.getElementById('joystick-knob');
+            let activeTouchId = null;
+
+            const updateJoy = (clientX, clientY) => {
+                const rect = zone.getBoundingClientRect();
+                let dx = clientX - (rect.left + rect.width / 2);
+                let dy = clientY - (rect.top + rect.height / 2);
+                const maxDist = 42;
+                const dist = Math.hypot(dx, dy);
+                if (dist > maxDist) { dx = (dx / dist) * maxDist; dy = (dy / dist) * maxDist; }
+                knob.style.transform = `translate(${dx}px, ${dy}px)`;
+                joyVec.x = dx / maxDist;
+                joyVec.y = dy / maxDist;
+            };
+
+            const resetJoy = () => {
+                activeTouchId = null;
+                knob.style.transform = 'translate(0px, 0px)';
+                joyVec.x = 0; joyVec.y = 0;
+            };
+
+            zone.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                const t = e.changedTouches[0];
+                activeTouchId = t.identifier;
+                updateJoy(t.clientX, t.clientY);
+            }, { passive: false });
+
+            zone.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    if (e.changedTouches[i].identifier === activeTouchId) {
+                        updateJoy(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
+                    }
+                }
+            }, { passive: false });
+
+            zone.addEventListener('touchend', resetJoy);
+        }
+
+        window.addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; });
+        window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+        // --- CANVAS RENDER ---
+        const canvas = document.getElementById('worldCanvas');
+        const ctx = canvas.getContext('2d');
+        const miniCanvas = document.getElementById('miniCanvas');
+        const miniCtx = miniCanvas.getContext('2d');
+
+        function resizeCanvases() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+            miniCanvas.width = 96; miniCanvas.height = 96;
+        }
+
+        function updateMovement() {
+            if (isPaused) return;
+            let dx = joyVec.x; let dy = joyVec.y;
+            if (keys['w'] || keys['arrowup']) dy -= 1;
+            if (keys['s'] || keys['arrowdown']) dy += 1;
+            if (keys['a'] || keys['arrowleft']) dx -= 1;
+            if (keys['d'] || keys['arrowright']) dx += 1;
+
+            const len = Math.hypot(dx, dy);
+            if (len > 0.05) {
+                dx /= len; dy /= len;
+                myPlayer.x += dx * 3.5; myPlayer.y += dy * 3.5;
+                myPlayer.x = Math.max(80, Math.min(WORLD_SIZE - 80, myPlayer.x));
+                myPlayer.y = Math.max(80, Math.min(WORLD_SIZE - 80, myPlayer.y));
+                myPlayer.walkFrame += 0.22;
+                myPlayer.facing = dx < 0 ? -1 : 1;
+            }
+        }
+
+        function drawCharacter(x, y, color, name, walkFrame, isMoving, facing) {
+            ctx.save();
+            ctx.translate(x, y);
+
+            // Gölge
+            ctx.fillStyle = 'rgba(0,0,0,0.3)';
+            ctx.beginPath(); ctx.ellipse(0, 16, 12, 5, 0, 0, Math.PI * 2); ctx.fill();
+
+            // Yürüme Animasyon Salınımı
+            const legSwing = isMoving ? Math.sin(walkFrame) * 8 : 0;
+            const armSwing = isMoving ? Math.cos(walkFrame) * 8 : 0;
+
+            // Bacaklar
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.moveTo(0, 8); ctx.lineTo(-6, 20 + legSwing);
+            ctx.moveTo(0, 8); ctx.lineTo(6, 20 - legSwing);
+            ctx.stroke();
+
+            // Gövde (Gömlek)
+            ctx.fillStyle = color;
+            ctx.fillRect(-7, -6, 14, 15);
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(-7, -6, 14, 15);
+
+            // Kollar
+            ctx.strokeStyle = '#fed7aa';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(-7, -2); ctx.lineTo(-13 + armSwing, 6);
+            ctx.moveTo(7, -2); ctx.lineTo(13 - armSwing, 6);
+            ctx.stroke();
+
+            // Kafa ve Yüz Detayları
+            ctx.fillStyle = '#fed7aa';
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(0, -15, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+            // Gözler (Bakış Yönü)
+            ctx.fillStyle = '#0f172a';
+            const eyeOffset = facing < 0 ? -3 : 3;
+            ctx.fillRect(eyeOffset - 1, -17, 2, 3);
+
+            // İsim Etiketi
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '12px VT323';
+            ctx.textAlign = 'center';
+            ctx.fillText(name, 0, -28);
+
+            ctx.restore();
+        }
+
+        function drawWorld() {
+            const camX = Math.round(myPlayer.x - (canvas.width / 2) / cameraZoom);
+            const camY = Math.round(myPlayer.y - (canvas.height / 2) / cameraZoom);
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#0284c7';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.save();
+            // Kamera Zoom ve Pan Transformasyonu
+            ctx.scale(cameraZoom, cameraZoom);
+            ctx.translate(-camX, -camY);
+
+            // Çimen Zemin
+            ctx.fillStyle = '#16a34a';
+            ctx.fillRect(50, 50, WORLD_SIZE - 100, WORLD_SIZE - 100);
+
+            // Orman Bölgeleri
+            worldObjects.forestZones.forEach(fz => {
+                ctx.fillStyle = 'rgba(20, 83, 45, 0.55)';
+                ctx.beginPath(); ctx.arc(fz.x, fz.y, fz.r, 0, Math.PI * 2); ctx.fill();
+            });
+
+            // Kamp Ateşi
+            ctx.fillStyle = '#78350f';
+            ctx.fillRect(CAMP_CENTER.x - 16, CAMP_CENTER.y + 2, 32, 8);
+            if (campfireFuel > 0) {
+                ctx.fillStyle = '#ea580c'; ctx.fillRect(CAMP_CENTER.x - 12, CAMP_CENTER.y - 18, 24, 20);
+                ctx.fillStyle = '#facc15'; ctx.fillRect(CAMP_CENTER.x - 6, CAMP_CENTER.y - 12, 12, 12);
+            }
+
+            // Sandıklar
+            worldObjects.chests.forEach(c => {
+                ctx.fillStyle = c.opened ? '#475569' : '#b45309';
+                ctx.fillRect(c.x - 14, c.y - 10, 28, 20);
+                if (!c.opened) {
+                    ctx.fillStyle = '#facc15'; ctx.fillRect(c.x - 3, c.y - 3, 6, 6);
+                }
+            });
+
+            // Ağaçlar
+            worldObjects.trees.forEach(t => {
+                ctx.fillStyle = '#78350f'; ctx.fillRect(t.x - 5, t.y, 10, 18);
+                ctx.fillStyle = '#14532d'; ctx.beginPath(); ctx.arc(t.x, t.y - 16, 22, 0, Math.PI*2); ctx.fill();
+            });
+
+            // Uzaktaki Oyuncular / Botlar
+            for (let id in remotePlayers) {
+                const rp = remotePlayers[id];
+                drawCharacter(rp.x, rp.y, rp.color, rp.name, 0, false, 1);
+            }
+
+            // Ana Karakter (Detaylı Yürüyüş Animasyonu, Kollar ve Yüz ile)
+            drawCharacter(myPlayer.x, myPlayer.y, myPlayer.color, myPlayer.name, myPlayer.walkFrame, myPlayer.isMoving, myPlayer.facing);
+
+            ctx.restore();
+
+            // Minimap
+            miniCtx.fillStyle = '#0284c7'; miniCtx.fillRect(0, 0, 96, 96);
+            miniCtx.fillStyle = '#16a34a'; miniCtx.fillRect(10, 10, 76, 76);
+            miniCtx.fillStyle = '#ffffff'; miniCtx.fillRect((myPlayer.x / WORLD_SIZE) * 96 - 2, (myPlayer.y / WORLD_SIZE) * 96 - 2, 4, 4);
+        }
+
+        function gameLoop() {
+            updateMovement();
+            drawWorld();
+            requestAnimationFrame(gameLoop);
+        }
+    </script>
+</body>
+</html>
